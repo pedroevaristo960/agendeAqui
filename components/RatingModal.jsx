@@ -1,30 +1,44 @@
 'use client'
 
-import { Star } from 'lucide-react';
+import { Star, XIcon } from 'lucide-react';
 import React, { useState } from 'react'
-import { XIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useDispatch } from 'react-redux';
+import { apiFetch } from '@/lib/api-client';
+import { addRating } from '@/lib/features/rating/ratingSlice';
 
 const RatingModal = ({ ratingModal, setRatingModal }) => {
-
+    const dispatch = useDispatch();
     const [rating, setRating] = useState(0);
     const [review, setReview] = useState('');
 
     const handleSubmit = async () => {
-        if (rating < 0 || rating > 5) {
-            return toast('Please select a rating');
+        if (rating < 1 || rating > 5) {
+            throw new Error('Please select a rating between 1 and 5');
         }
-        if (review.length < 5) {
-            return toast('write a short review');
+        if (review.trim().length < 3) {
+            throw new Error('Please write a short review');
         }
 
+        const data = await apiFetch('/api/ratings', {
+            method: 'POST',
+            body: JSON.stringify({
+                orderId: ratingModal.orderId,
+                productId: ratingModal.productId,
+                rating,
+                review: review.trim(),
+            }),
+        });
+
+        dispatch(addRating(data.rating));
         setRatingModal(null);
+        return 'Thank you for your review!';
     }
 
     return (
-        <div className='fixed inset-0 z-120 flex items-center justify-center bg-black/10'>
+        <div className='fixed inset-0 z-120 flex items-center justify-center bg-black/20 backdrop-blur-xs'>
             <div className='bg-white p-8 rounded-lg shadow-lg w-96 relative'>
-                <button onClick={() => setRatingModal(null)} className='absolute top-3 right-3 text-gray-500 hover:text-gray-700'>
+                <button type="button" onClick={() => setRatingModal(null)} className='absolute top-3 right-3 text-gray-500 hover:text-gray-700'>
                     <XIcon size={20} />
                 </button>
                 <h2 className='text-xl font-medium text-slate-600 mb-4'>Rate Product</h2>
@@ -39,12 +53,12 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
                 </div>
                 <textarea
                     className='w-full p-2 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-green-400'
-                    placeholder='Write your review (optional)'
+                    placeholder='Write your review'
                     rows='4'
                     value={review}
                     onChange={(e) => setReview(e.target.value)}
                 ></textarea>
-                <button onClick={e => toast.promise(handleSubmit(), { loading: 'Submitting...' })} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
+                <button type="button" onClick={() => toast.promise(handleSubmit(), { loading: 'Submitting...', success: (m) => m, error: (e) => e.message })} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
                     Submit Rating
                 </button>
             </div>
