@@ -1,15 +1,14 @@
 'use client'
-import { dummyStoreDashboardData } from "@/assets/assets"
 import Loading from "@/components/Loading"
+import { apiFetch } from "@/lib/api-client"
 import { CircleDollarSignIcon, ShoppingBasketIcon, StarIcon, TagsIcon } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import toast from "react-hot-toast"
 
 export default function Dashboard() {
-
     const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$'
-
     const router = useRouter()
 
     const [loading, setLoading] = useState(true)
@@ -28,8 +27,14 @@ export default function Dashboard() {
     ]
 
     const fetchDashboardData = async () => {
-        setDashboardData(dummyStoreDashboardData)
-        setLoading(false)
+        try {
+            const data = await apiFetch('/api/stores/dashboard')
+            setDashboardData(data.dashboardData)
+        } catch (err) {
+            toast.error(err.message || 'Failed to load dashboard')
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
@@ -61,7 +66,7 @@ export default function Dashboard() {
             <div className="mt-5">
                 {
                     dashboardData.ratings.map((review, index) => (
-                        <div key={index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-6 border-b border-slate-200 text-sm text-slate-600 max-w-4xl">
+                        <div key={review.id || index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-6 border-b border-slate-200 text-sm text-slate-600 max-w-4xl">
                             <div>
                                 <div className="flex gap-3">
                                     <Image src={review.user.image} alt="" className="w-10 aspect-square rounded-full" width={100} height={100} />
@@ -77,8 +82,8 @@ export default function Dashboard() {
                                     <p className="text-slate-400">{review.product?.category}</p>
                                     <p className="font-medium">{review.product?.name}</p>
                                     <div className='flex items-center'>
-                                        {Array(5).fill('').map((_, index) => (
-                                            <StarIcon key={index} size={17} className='text-transparent mt-0.5' fill={review.rating >= index + 1 ? "#00C950" : "#D1D5DB"} />
+                                        {Array(5).fill('').map((_, idx) => (
+                                            <StarIcon key={idx} size={17} className='text-transparent mt-0.5' fill={review.rating >= idx + 1 ? "#00C950" : "#D1D5DB"} />
                                         ))}
                                     </div>
                                 </div>
