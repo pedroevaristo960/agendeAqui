@@ -5,20 +5,20 @@ import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 import AdminNavbar from "./AdminNavbar"
 import AdminSidebar from "./AdminSidebar"
+import { useSelector } from "react-redux"
 
 const AdminLayout = ({ children }) => {
+    const user = useSelector(state => state.auth.user)
+    const initialized = useSelector(state => state.auth.initialized)
 
     const [isAdmin, setIsAdmin] = useState(false)
     const [loading, setLoading] = useState(true)
 
-    const fetchIsAdmin = async () => {
-        setIsAdmin(true)
-        setLoading(false)
-    }
-
     useEffect(() => {
-        fetchIsAdmin()
-    }, [])
+        if (!initialized) return
+        setIsAdmin(user?.role === 'ADMIN')
+        setLoading(false)
+    }, [user, initialized])
 
     return loading ? (
         <Loading />
