@@ -4,8 +4,14 @@ import { useEffect, useState } from "react"
 import Image from "next/image"
 import toast from "react-hot-toast"
 import Loading from "@/components/Loading"
+import { useRouter } from "next/navigation"
+import { useSelector } from "react-redux"
+import { apiFetch } from "@/lib/api-client"
 
 export default function CreateStore() {
+    const router = useRouter()
+    const user = useSelector(state => state.auth.user)
+    const initialized = useSelector(state => state.auth.initialized)
 
     const [alreadySubmitted, setAlreadySubmitted] = useState(false)
     const [status, setStatus] = useState("")
@@ -27,29 +33,79 @@ export default function CreateStore() {
     }
 
     const fetchSellerStatus = async () => {
-        // Logic to check if the store is already submitted
-
-
-        setLoading(false)
+        if (!user) {
+            setLoading(false)
+            return
+        }
+        try {
+            const data = await apiFetch('/api/stores/me')
+            if (data.store) {
+                setAlreadySubmitted(true)
+                setStatus(data.store.status)
+                if (data.store.status === 'approved') {
+                    setMessage('Your store has been approved! You can now manage your products and orders.')
+                    setTimeout(() => router.push('/store'), 5000)
+                } else if (data.store.status === 'rejected') {
+                    setMessage('Your store application was rejected. Please contact support for details.')
+                } else {
+                    setMessage('Your store application is under review. You will be notified once approved.')
+                }
+            }
+        } catch {
+            // ignore
+        } finally {
+            setLoading(false)
+        }
     }
 
     const onSubmitHandler = async (e) => {
         e.preventDefault()
-        // Logic to submit the store details
+        if (!user) {
+            throw new Error('Please login first to submit a store')
+        }
 
+        let logoUrl = '/assets/happy_store.webp'
+        if (storeInfo.image) {
+            const formData = new FormData()
+            formData.append('folder', 'stores')
+            formData.append('file', storeInfo.image)
+            const uploadRes = await apiFetch('/api/upload', {
+                method: 'POST',
+                body: formData,
+            })
+            logoUrl = uploadRes.url
+        }
 
+        const res = await apiFetch('/api/stores', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: storeInfo.name,
+                username: storeInfo.username,
+                description: storeInfo.description,
+                email: storeInfo.email,
+                contact: storeInfo.contact,
+                address: storeInfo.address,
+                logo: logoUrl,
+            }),
+        })
+
+        setAlreadySubmitted(true)
+        setStatus(res.store.status)
+        setMessage(res.message || 'Store application submitted! Waiting for admin approval.')
+        return 'Store application submitted!'
     }
 
     useEffect(() => {
-        fetchSellerStatus()
-    }, [])
+        if (initialized) {
+            fetchSellerStatus()
+        }
+    }, [initialized, user])
 
     return !loading ? (
         <>
             {!alreadySubmitted ? (
                 <div className="mx-6 min-h-[70vh] my-16">
-                    <form onSubmit={e => toast.promise(onSubmitHandler(e), { loading: "Submitting data..." })} className="max-w-7xl mx-auto flex flex-col items-start gap-3 text-slate-500">
-                        {/* Title */}
+                    <form onSubmit={e => toast.promise(onSubmitHandler(e), { loading: "Submitting data...", success: (m) => m, error: (err) => err.message })} className="max-w-7xl mx-auto flex flex-col items-start gap-3 text-slate-500">
                         <div>
                             <h1 className="text-3xl ">Add Your <span className="text-slate-800 font-medium">Store</span></h1>
                             <p className="max-w-lg">To become a seller on GoCart, submit your store details for review. Your store will be activated after admin verification.</p>
@@ -62,24 +118,24 @@ export default function CreateStore() {
                         </label>
 
                         <p>Username</p>
-                        <input name="username" onChange={onChangeHandler} value={storeInfo.username} type="text" placeholder="Enter your store username" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" />
+                        <input name="username" onChange={onChangeHandler} value={storeInfo.username} type="text" placeholder="Enter your store username" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" required />
 
                         <p>Name</p>
-                        <input name="name" onChange={onChangeHandler} value={storeInfo.name} type="text" placeholder="Enter your store name" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" />
+                        <input name="name" onChange={onChangeHandler} value={storeInfo.name} type="text" placeholder="Enter your store name" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" required />
 
                         <p>Description</p>
-                        <textarea name="description" onChange={onChangeHandler} value={storeInfo.description} rows={5} placeholder="Enter your store description" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none" />
+                        <textarea name="description" onChange={onChangeHandler} value={storeInfo.description} rows={5} placeholder="Enter your store description" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none" required />
 
                         <p>Email</p>
-                        <input name="email" onChange={onChangeHandler} value={storeInfo.email} type="email" placeholder="Enter your store email" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" />
+                        <input name="email" onChange={onChangeHandler} value={storeInfo.email} type="email" placeholder="Enter your store email" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" required />
 
                         <p>Contact Number</p>
-                        <input name="contact" onChange={onChangeHandler} value={storeInfo.contact} type="text" placeholder="Enter your store contact number" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" />
+                        <input name="contact" onChange={onChangeHandler} value={storeInfo.contact} type="text" placeholder="Enter your store contact number" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded" required />
 
                         <p>Address</p>
-                        <textarea name="address" onChange={onChangeHandler} value={storeInfo.address} rows={5} placeholder="Enter your store address" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none" />
+                        <textarea name="address" onChange={onChangeHandler} value={storeInfo.address} rows={5} placeholder="Enter your store address" className="border border-slate-300 outline-slate-400 w-full max-w-lg p-2 rounded resize-none" required />
 
-                        <button className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition ">Submit</button>
+                        <button type="submit" className="bg-slate-800 text-white px-12 py-2 rounded mt-10 mb-40 active:scale-95 hover:bg-slate-900 transition ">Submit</button>
                     </form>
                 </div>
             ) : (
