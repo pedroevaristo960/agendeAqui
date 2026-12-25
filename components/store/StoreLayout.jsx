@@ -5,24 +5,37 @@ import Link from "next/link"
 import { ArrowRightIcon } from "lucide-react"
 import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
-import { dummyStoreData } from "@/assets/assets"
+import { useSelector } from "react-redux"
+import { apiFetch } from "@/lib/api-client"
 
 const StoreLayout = ({ children }) => {
-
+    const user = useSelector(state => state.auth.user)
+    const initialized = useSelector(state => state.auth.initialized)
 
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
 
-    const fetchIsSeller = async () => {
-        setIsSeller(true)
-        setStoreInfo(dummyStoreData)
-        setLoading(false)
-    }
-
     useEffect(() => {
-        fetchIsSeller()
-    }, [])
+        if (!initialized) return
+        if (!user) {
+            setIsSeller(false)
+            setLoading(false)
+            return
+        }
+
+        apiFetch('/api/stores/me')
+            .then((data) => {
+                if (data.store && data.store.status === 'approved' && data.store.isActive) {
+                    setIsSeller(true)
+                    setStoreInfo(data.store)
+                } else {
+                    setIsSeller(false)
+                }
+            })
+            .catch(() => setIsSeller(false))
+            .finally(() => setLoading(false))
+    }, [user, initialized])
 
     return loading ? (
         <Loading />
